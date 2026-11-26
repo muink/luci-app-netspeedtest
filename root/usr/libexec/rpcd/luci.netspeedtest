@@ -23,8 +23,19 @@ ookla_verify() {
 	return $?
 }
 
+configure_proxy() {
+	local protocol server
+
+	if [ "$(uci -q get "$CONFIG_NAME.$NAMEDDSECTION.proxy_enabled")" = "1" ]; then
+		protocol=$(uci -q get "$CONFIG_NAME.$NAMEDDSECTION.proxy_protocol")
+		server=$(uci -q get "$CONFIG_NAME.$NAMEDDSECTION.proxy_server")
+		[ -n "$protocol" -a -n "$server" ] && export ALL_PROXY="$protocol://$server" || true
+	fi
+}
+
 # func [args...]
 speedtest() {
+	configure_proxy
 	echo "Testing" > "$SPEEDTEST_RESULT"
 	result=$($OOKLA_SPEEDTEST --accept-gdpr --accept-license --progress=no "$@" | grep 'Result URL' | awk '{print $NF}')
 	[ -n "$result" ] && echo "$result" > "$SPEEDTEST_RESULT" || echo "Test failed" > "$SPEEDTEST_RESULT"
@@ -60,8 +71,7 @@ case "$1" in
 					exit
 				fi
 
-				[ "$(uci -q get $CONFIG_NAME.$NAMEDDSECTION.proxy_enabled)" = "1" ] && \
-				export ALL_PROXY=$(uci -q get $CONFIG_NAME.$NAMEDDSECTION.proxy_protocol)://$(uci -q get $CONFIG_NAME.$NAMEDDSECTION.proxy_server)
+				configure_proxy
 
 				UA='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 		Safari/537.36'
 
@@ -113,8 +123,7 @@ case "$1" in
 					exit
 				fi
 
-				[ "$(uci -q get $CONFIG_NAME.$NAMEDDSECTION.proxy_enabled)" = "1" ] && \
-				export ALL_PROXY=$(uci -q get $CONFIG_NAME.$NAMEDDSECTION.proxy_protocol)://$(uci -q get $CONFIG_NAME.$NAMEDDSECTION.proxy_server)
+				configure_proxy
 
 				serverList="$(curl --connect-timeout 10 --retry 3 -sSL "$speedTestServersUrl")"
 				if [ -z "$serverList" ]; then
